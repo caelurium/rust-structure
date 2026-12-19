@@ -1,0 +1,46 @@
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: New version tag (vX.Y.Z)
+        required: true
+        type: string
+  pull_request:
+    paths: [.github/workflows/release.yml]
+
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: make check
+      - uses: ch55secake/conflux@186b840c2b20c55af2e2f1f89441bd5905d24cf5
+        with:
+          source-only: 'true'
+          tag: ${{ inputs.tag || 'v0.0.0' }}
+
+  publish:
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: ch55secake/conflux@186b840c2b20c55af2e2f1f89441bd5905d24cf5
+        with:
+          tag: ${{ inputs.tag }}
+          source-only: 'true'
+          create-tag: 'true'
+          publish: 'true'
